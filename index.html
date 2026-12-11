@@ -1,0 +1,2507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mob Cannon Clash - 10 Levels</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0ea5e9;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+    }
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
+    }
+    .arcade-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+    }
+    .arcade-btn:active {
+      transform: scale(0.93) translateY(2px);
+    }
+    @keyframes pulse-glow {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.04); filter: brightness(1.12); }
+    }
+    .animate-pulse-glow {
+      animation: pulse-glow 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- TOP HUD -->
+    <div id="hud" class="absolute top-0 left-0 right-0 z-20 p-1.5 sm:p-2.5 flex flex-col gap-1.5 pointer-events-none">
+      <div class="max-w-3xl w-full mx-auto flex items-center justify-between gap-2">
+        <!-- Level Badge & Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+          <button id="btn-levels" class="arcade-btn glass-panel text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-1.5 font-bold text-sm sm:text-base shadow-lg hover:bg-slate-800/80">
+            <span class="text-amber-400">★</span>
+            <span id="hud-level-text">Level 1 / 10</span>
+            <svg class="w-4 h-4 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+        </div>
+
+        <!-- Fortress HP Bar -->
+        <div class="flex-1 max-w-xs sm:max-w-sm glass-panel rounded-2xl px-3 py-1.5 flex flex-col gap-1">
+          <div class="flex justify-between items-center text-[11px] sm:text-xs font-bold tracking-wide text-amber-300 uppercase">
+            <span class="flex items-center gap-1.5 truncate max-w-[165px] sm:max-w-[220px]">
+              <span id="hud-level-name" class="truncate">Tropical Causeway</span>
+              <span id="hud-tower-phase" class="px-1.5 py-0.2 rounded bg-amber-400/25 border border-amber-300/40 text-[9px] text-amber-200 shrink-0">P3</span>
+            </span>
+            <span id="hud-tower-hp">650 / 650</span>
+          </div>
+          <div class="w-full h-2.5 sm:h-3 bg-slate-900/90 rounded-full overflow-hidden p-0.5 border border-amber-400/30">
+            <div id="hud-tower-bar" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-300 transition-all duration-100" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Action Icons (Restart & Mute) -->
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <button id="btn-restart" title="Restart Level" class="arcade-btn glass-panel text-white p-2 sm:p-2.5 rounded-2xl hover:bg-slate-800/80">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+          <button id="btn-mute" title="Toggle Sound" class="arcade-btn glass-panel text-white p-2 sm:p-2.5 rounded-2xl hover:bg-slate-800/80">
+            <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+            <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Secondary Lifeline, Army & Giant Meter Bar -->
+      <div class="max-w-xl w-full mx-auto flex items-center justify-between gap-1.5 sm:gap-2 px-1">
+        <!-- Player Lifeline Hearts -->
+        <div id="hud-lifeline-box" class="glass-panel rounded-full px-2.5 sm:px-3 py-1 flex items-center gap-1 text-xs sm:text-sm font-bold shadow border border-rose-400/40" title="Player Lifeline Shield">
+          <span class="text-[10px] sm:text-xs font-extrabold text-rose-200 uppercase tracking-wider mr-0.5">LIFE</span>
+          <span id="hud-hearts" class="flex items-center gap-0.5 text-xs sm:text-sm leading-none">❤️❤️❤️❤️❤️</span>
+        </div>
+
+        <!-- Army Counter -->
+        <div class="glass-panel rounded-full px-2.5 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold shadow">
+          <span class="flex items-center gap-1 text-sky-300">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+            <span id="hud-blue-count">0</span>
+          </span>
+          <span class="text-slate-400 text-[10px]">VS</span>
+          <span class="flex items-center gap-1 text-rose-300">
+            <span id="hud-red-count">0</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>
+          </span>
+        </div>
+
+        <!-- Giant Champion Meter -->
+        <div id="giant-meter-box" class="flex-1 glass-panel rounded-full px-2.5 sm:px-3 py-1 flex items-center gap-1.5 sm:gap-2 border border-sky-400/30">
+          <span class="text-[10px] sm:text-[11px] font-extrabold text-amber-300 whitespace-nowrap">⚡ GIANT</span>
+          <div class="flex-1 h-2 bg-slate-900 rounded-full overflow-hidden">
+            <div id="hud-giant-bar" class="h-full bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 transition-all duration-75" style="width: 0%"></div>
+          </div>
+          <span id="hud-giant-ready" class="text-[10px] font-bold text-sky-200">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- START / TAP TO PLAY OVERLAY -->
+    <div id="overlay-start" class="absolute inset-0 z-30 flex flex-col items-center justify-center p-4 bg-slate-950/35 backdrop-blur-[2px] transition-opacity duration-300">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center border-2 border-sky-300/40 shadow-2xl">
+        <div class="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 text-xs font-bold tracking-wider uppercase mb-2">
+          10 Action-Packed Levels
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold text-white drop-shadow-[0_4px_0_rgba(2,132,199,0.9)] tracking-tight mb-2">
+          MOB CANNON<br><span class="text-sky-300">CLASH</span>
+        </h1>
+        <p class="text-slate-200 text-sm sm:text-base mb-5 leading-relaxed">
+          Battle across <span class="text-amber-300 font-bold">4.5km–7.5km Marathon Highways</span>! Pass through multi-tier <span class="text-cyan-300 font-bold">Multiplier Gates</span>, break <span class="text-amber-300 font-bold">3-Phase Citadels</span>, and rely on your <span class="text-rose-300 font-bold">5-Heart Lifeline Shield</span>!
+        </p>
+        <button id="btn-start-play" class="arcade-btn animate-pulse-glow w-full py-3.5 sm:py-4 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white font-extrabold text-xl sm:text-2xl shadow-[0_6px_0_#1d4ed8] border-2 border-sky-200/60 cursor-pointer">
+          TAP TO PLAY
+        </button>
+      </div>
+    </div>
+
+    <!-- VICTORY OVERLAY -->
+    <div id="overlay-victory" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center border-2 border-amber-400/50 shadow-2xl">
+        <div class="text-5xl mb-2">🏆</div>
+        <div class="flex justify-center gap-2 text-3xl text-amber-400 mb-2" id="victory-stars">
+          <span>★</span><span>★</span><span>★</span>
+        </div>
+        <h2 id="victory-title" class="text-3xl font-extrabold text-white mb-1">LEVEL CLEARED!</h2>
+        <p id="victory-subtitle" class="text-sky-200 text-sm mb-5">Enemy Fortress Destroyed!</p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-next-level" class="arcade-btn w-full py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-extrabold text-lg shadow-[0_5px_0_#15803d] border border-emerald-200/50">
+            NEXT LEVEL ➔
+          </button>
+          <button id="btn-victory-levels" class="arcade-btn w-full py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-white/15">
+            Level Select
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DEFEAT OVERLAY -->
+    <div id="overlay-defeat" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center border-2 border-rose-500/50 shadow-2xl">
+        <div class="text-5xl mb-2">💥</div>
+        <h2 class="text-3xl font-extrabold text-rose-400 mb-1">DEFEATED!</h2>
+        <p class="text-slate-200 text-sm mb-5">All 5 Lifeline Hearts depleted!</p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-retry-level" class="arcade-btn w-full py-3.5 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 text-white font-extrabold text-lg shadow-[0_5px_0_#1d4ed8] border border-sky-200/50">
+            ↻ TRY AGAIN
+          </button>
+          <button id="btn-defeat-levels" class="arcade-btn w-full py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-white/15">
+            Level Select
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEVEL SELECT MODAL -->
+    <div id="modal-levels" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md">
+      <div class="glass-panel rounded-3xl p-5 sm:p-6 max-w-lg w-full max-h-[85vh] flex flex-col border-2 border-sky-300/30 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-2xl font-extrabold text-white">Select Level</h3>
+            <p class="text-xs text-sky-300">All 10 Levels Unlocked &amp; Playable</p>
+          </div>
+          <button id="btn-close-levels" class="arcade-btn bg-slate-800 hover:bg-slate-700 text-white w-9 h-9 rounded-full flex items-center justify-center font-bold border border-white/15">
+            ✕
+          </button>
+        </div>
+        <div id="levels-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * MOB CANNON CLASH
+     * A 3D-perspective Crowd Cannon & Gate Multiplier arcade game featuring
+     * 10 long-highway levels, 3-Heart Player Lifeline Shield with Plasma Shockwave,
+     * destructible supply crates, moving multiplier/hazard gates, and Giant Champions.
+     */
+
+    // =========================================================================
+    // 1. WEB AUDIO SYNTHESIZER (Zero external audio URLs)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.lastTimes = {};
+      }
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (e) {}
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      canPlay(key, minGap = 0.045) {
+        if (this.muted || !this.ctx) return false;
+        const now = this.ctx.currentTime;
+        if (this.lastTimes[key] && now - this.lastTimes[key] < minGap) {
+          return false;
+        }
+        this.lastTimes[key] = now;
+        return true;
+      }
+
+      playTone(freq, endFreq, duration, type = 'sine', gainVal = 0.12, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq && endFreq !== freq) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.01);
+        } catch (e) {}
+      }
+
+      playShoot() {
+        if (!this.canPlay('shoot', 0.08)) return;
+        this.playTone(420, 170, 0.08, 'triangle', 0.08);
+      }
+
+      playMultiply(positive = true) {
+        if (!this.canPlay('multiply', 0.06)) return;
+        if (positive) {
+          this.playTone(520, 880, 0.11, 'sine', 0.08);
+        } else {
+          this.playTone(240, 110, 0.14, 'sawtooth', 0.08);
+        }
+      }
+
+      playCrateHit() {
+        if (!this.canPlay('crateHit', 0.05)) return;
+        this.playTone(190, 95, 0.06, 'square', 0.06);
+      }
+
+      playCrateShatter() {
+        if (!this.canPlay('crateShatter', 0.1)) return;
+        this.playTone(320, 680, 0.16, 'triangle', 0.14);
+        this.playTone(540, 1080, 0.22, 'sine', 0.14, 0.06);
+      }
+
+      playClash() {
+        if (!this.canPlay('clash', 0.055)) return;
+        this.playTone(150, 75, 0.06, 'triangle', 0.06);
+      }
+
+      playGiantLaunch() {
+        if (!this.canPlay('giant', 0.2)) return;
+        this.playTone(160, 480, 0.28, 'sawtooth', 0.14);
+        this.playTone(320, 760, 0.25, 'sine', 0.12, 0.05);
+      }
+
+      playLifelineSave() {
+        if (!this.canPlay('lifeline', 0.15)) return;
+        this.playTone(140, 620, 0.35, 'sawtooth', 0.16);
+        this.playTone(587.33, 880, 0.28, 'sine', 0.14, 0.08);
+      }
+
+      playVictory() {
+        if (this.muted || !this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 1.02, 0.25, 'triangle', 0.15, idx * 0.11);
+        });
+      }
+
+      playDefeat() {
+        if (this.muted || !this.ctx) return;
+        const notes = [330, 277.18, 220, 146.83];
+        notes.forEach((n, idx) => {
+          this.playTone(n, n * 0.9, 0.28, 'sawtooth', 0.12, idx * 0.13);
+        });
+      }
+    }
+
+    const sound = new SoundFX();
+
+    // =========================================================================
+    // 2. 10 DISTINCT LEVEL DEFINITIONS & ATMOSPHERIC THEMES
+    // =========================================================================
+    const THEMES = {
+      tropical: {
+        skyTop: '#0284c7', skyMid: '#38bdf8', seaTop: '#06b6d4', seaBot: '#0369a1',
+        deckTop: '#cbd5e1', deckBot: '#f8fafc', railOuter: '#475569', railTop: '#f1f5f9',
+        deco: 'palm'
+      },
+      desert: {
+        skyTop: '#d97706', skyMid: '#fbbf24', seaTop: '#f59e0b', seaBot: '#b45309',
+        deckTop: '#e7e5e4', deckBot: '#fafaf9', railOuter: '#78350f', railTop: '#fde68a',
+        deco: 'pillar'
+      },
+      sunset: {
+        skyTop: '#7e22ce', skyMid: '#f43f5e', seaTop: '#fb7185', seaBot: '#881337',
+        deckTop: '#cbd5e1', deckBot: '#f1f5f9', railOuter: '#4c1d95', railTop: '#fbcfe8',
+        deco: 'palm'
+      },
+      canyon: {
+        skyTop: '#047857', skyMid: '#34d399', seaTop: '#10b981', seaBot: '#065f46',
+        deckTop: '#d1d5db', deckBot: '#f9fafb', railOuter: '#064e3b', railTop: '#a7f3d0',
+        deco: 'pillar'
+      },
+      neon: {
+        skyTop: '#090d16', skyMid: '#1e1b4b', seaTop: '#172554', seaBot: '#0f172a',
+        deckTop: '#1e293b', deckBot: '#334155', railOuter: '#0284c7', railTop: '#38bdf8',
+        deco: 'pylon'
+      }
+    };
+
+    const LEVELS = [
+      {
+        id: 1,
+        name: "Tropical Causeway",
+        theme: "tropical",
+        roadLength: 4500,
+        desc: "4.5km ocean causeway with 5 gate tiers, respawning crates & a 3-Phase Citadel.",
+        towerHp: 650,
+        enemyInterval: 2.2,
+        enemyBatch: 6,
+        enemySpeed: 165,
+        giantEnemyChance: 0,
+        orangeEnemyChance: 0,
+        gates: [
+          { id: 'g1_1', x: -0.45, z: 650, width: 0.72, op: 'mul', val: 2, label: '2X', speed: 0, amp: 0, phase: 0 },
+          { id: 'g1_2', x: 0.45, z: 1450, width: 0.72, op: 'add', val: 10, label: '+10', speed: 0, amp: 0, phase: 0 },
+          { id: 'g1_3', x: 0.0, z: 2250, width: 0.74, op: 'mul', val: 2, label: '2X', speed: 1.0, amp: 0.35, phase: 0 },
+          { id: 'g1_4', x: -0.40, z: 3050, width: 0.70, op: 'add', val: 15, label: '+15', speed: 0, amp: 0, phase: 0 },
+          { id: 'g1_5', x: 0.0, z: 3800, width: 0.76, op: 'mul', val: 2, label: '2X', speed: 1.2, amp: 0.38, phase: 1.4 }
+        ],
+        crates: [
+          { id: 'c1_1', x: -0.72, z: 1020, w: 0.40, hp: 8, reward: 6, color: 'blue' },
+          { id: 'c1_2', x: -0.72, z: 1220, w: 0.40, hp: 8, reward: 6, color: 'blue' },
+          { id: 'c1_3', x: 0.72, z: 1850, w: 0.42, hp: 14, reward: 18, color: 'gold' },
+          { id: 'c1_4', x: -0.72, z: 2680, w: 0.42, hp: 14, reward: 20, color: 'blue' },
+          { id: 'c1_5', x: 0.72, z: 3420, w: 0.44, hp: 18, reward: 30, color: 'gold' }
+        ]
+      },
+      {
+        id: 2,
+        name: "Twin Gate Overpass",
+        theme: "tropical",
+        roadLength: 4800,
+        desc: "4.8km highway with 5 moving 2X/3X gates and left-lane +8 convoys.",
+        towerHp: 980,
+        enemyInterval: 2.0,
+        enemyBatch: 8,
+        enemySpeed: 175,
+        giantEnemyChance: 0.03,
+        orangeEnemyChance: 0.15,
+        gates: [
+          { id: 'g2_1', x: -0.2, z: 680, width: 0.68, op: 'mul', val: 2, label: '2X', speed: 1.2, amp: 0.42, phase: 0 },
+          { id: 'g2_2', x: 0.2, z: 1520, width: 0.65, op: 'mul', val: 3, label: '3X', speed: 1.4, amp: 0.42, phase: Math.PI },
+          { id: 'g2_3', x: 0.0, z: 2380, width: 0.68, op: 'add', val: 18, label: '+18', speed: 1.3, amp: 0.38, phase: 0.8 },
+          { id: 'g2_4', x: -0.25, z: 3220, width: 0.66, op: 'mul', val: 2, label: '2X', speed: 1.5, amp: 0.44, phase: 2.1 },
+          { id: 'g2_5', x: 0.0, z: 4050, width: 0.66, op: 'mul', val: 3, label: '3X', speed: 1.6, amp: 0.40, phase: 0.4 }
+        ],
+        crates: [
+          { id: 'c2_1', x: -0.72, z: 1050, w: 0.40, hp: 8, reward: 8, color: 'blue' },
+          { id: 'c2_2', x: -0.72, z: 1240, w: 0.40, hp: 8, reward: 8, color: 'blue' },
+          { id: 'c2_3', x: 0.70, z: 1950, w: 0.44, hp: 16, reward: 25, color: 'gold' },
+          { id: 'c2_4', x: -0.72, z: 2820, w: 0.42, hp: 16, reward: 25, color: 'blue' },
+          { id: 'c2_5', x: 0.70, z: 3650, w: 0.45, hp: 22, reward: 40, color: 'gold' }
+        ]
+      },
+      {
+        id: 3,
+        name: "Crimson Horde Bridge",
+        theme: "desert",
+        roadLength: 5200,
+        desc: "5.2km golden causeway lined with +8 blue rows & +50 gold vaults.",
+        towerHp: 1400,
+        enemyInterval: 1.85,
+        enemyBatch: 10,
+        enemySpeed: 185,
+        giantEnemyChance: 0.05,
+        orangeEnemyChance: 0.25,
+        gates: [
+          { id: 'g3_1', x: 0.0, z: 720, width: 0.66, op: 'mul', val: 2, label: '2X', speed: 1.3, amp: 0.35, phase: 0 },
+          { id: 'g3_2', x: 0.0, z: 1620, width: 0.64, op: 'mul', val: 3, label: '3X', speed: 1.5, amp: 0.42, phase: 1.5 },
+          { id: 'g3_3', x: 0.0, z: 2550, width: 0.66, op: 'add', val: 22, label: '+22', speed: 1.4, amp: 0.38, phase: 3.0 },
+          { id: 'g3_4', x: -0.35, z: 3480, width: 0.64, op: 'mul', val: 2, label: '2X', speed: 1.6, amp: 0.32, phase: 0.7 },
+          { id: 'g3_5', x: 0.0, z: 4400, width: 0.65, op: 'mul', val: 3, label: '3X', speed: 1.7, amp: 0.44, phase: 2.2 }
+        ],
+        crates: [
+          { id: 'c3_1', x: -0.72, z: 1120, w: 0.40, hp: 9, reward: 8, color: 'blue' },
+          { id: 'c3_2', x: -0.72, z: 1320, w: 0.40, hp: 9, reward: 8, color: 'blue' },
+          { id: 'c3_3', x: 0.70, z: 1200, w: 0.45, hp: 24, reward: 50, color: 'gold' },
+          { id: 'c3_4', x: 0.70, z: 3020, w: 0.45, hp: 26, reward: 50, color: 'gold' },
+          { id: 'c3_5', x: -0.72, z: 3950, w: 0.45, hp: 26, reward: 50, color: 'blue' }
+        ]
+      },
+      {
+        id: 4,
+        name: "Pendulum Highway",
+        theme: "desert",
+        roadLength: 5500,
+        desc: "5.5km stretch with oscillating 3X/4X gates and red -10 hazards.",
+        towerHp: 1850,
+        enemyInterval: 1.75,
+        enemyBatch: 10,
+        enemySpeed: 192,
+        giantEnemyChance: 0.08,
+        orangeEnemyChance: 0.3,
+        gates: [
+          { id: 'g4_1', x: -0.36, z: 750, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 1.6, amp: 0.28, phase: 0 },
+          { id: 'g4_2', x: 0.40, z: 750, width: 0.60, op: 'sub', val: 10, label: '-10', speed: 1.6, amp: 0.26, phase: 0 },
+          { id: 'g4_3', x: 0.0, z: 1750, width: 0.64, op: 'mul', val: 3, label: '3X', speed: 1.8, amp: 0.50, phase: 1.2 },
+          { id: 'g4_4', x: 0.0, z: 2780, width: 0.64, op: 'add', val: 25, label: '+25', speed: 1.7, amp: 0.46, phase: 2.0 },
+          { id: 'g4_5', x: 0.0, z: 3750, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 1.9, amp: 0.48, phase: 0.5 },
+          { id: 'g4_6', x: 0.0, z: 4680, width: 0.62, op: 'mul', val: 4, label: '4X', speed: 2.0, amp: 0.48, phase: 2.4 }
+        ],
+        crates: [
+          { id: 'c4_1', x: -0.72, z: 1250, w: 0.42, hp: 14, reward: 20, color: 'blue' },
+          { id: 'c4_2', x: 0.70, z: 2250, w: 0.45, hp: 26, reward: 50, color: 'gold' },
+          { id: 'c4_3', x: -0.72, z: 3280, w: 0.45, hp: 26, reward: 50, color: 'blue' },
+          { id: 'c4_4', x: 0.70, z: 4220, w: 0.46, hp: 32, reward: 75, color: 'gold' }
+        ]
+      },
+      {
+        id: 5,
+        name: "The +99 Vault Runway",
+        theme: "sunset",
+        roadLength: 5800,
+        desc: "5.8km sunset bridge packed with blue +10 stacks and +99 mega-crates!",
+        towerHp: 2400,
+        enemyInterval: 1.65,
+        enemyBatch: 11,
+        enemySpeed: 200,
+        giantEnemyChance: 0.10,
+        orangeEnemyChance: 0.35,
+        gates: [
+          { id: 'g5_1', x: -0.35, z: 750, width: 0.62, op: 'add', val: 15, label: '+15', speed: 1.4, amp: 0.32, phase: 0 },
+          { id: 'g5_2', x: 0.0, z: 1750, width: 0.60, op: 'mul', val: 3, label: '3X', speed: 1.6, amp: 0.45, phase: 1.5 },
+          { id: 'g5_3', x: 0.35, z: 2780, width: 0.62, op: 'add', val: 25, label: '+25', speed: 1.5, amp: 0.34, phase: 2.3 },
+          { id: 'g5_4', x: 0.0, z: 3820, width: 0.60, op: 'mul', val: 3, label: '3X', speed: 1.7, amp: 0.45, phase: 0.6 },
+          { id: 'g5_5', x: 0.0, z: 4920, width: 0.60, op: 'mul', val: 4, label: '4X', speed: 1.8, amp: 0.45, phase: 3.0 }
+        ],
+        crates: [
+          { id: 'c5_1', x: -0.72, z: 1120, w: 0.40, hp: 8, reward: 10, color: 'blue' },
+          { id: 'c5_2', x: -0.72, z: 1320, w: 0.40, hp: 8, reward: 10, color: 'blue' },
+          { id: 'c5_3', x: 0.70, z: 1250, w: 0.46, hp: 34, reward: 99, color: 'gold' },
+          { id: 'c5_4', x: 0.70, z: 3300, w: 0.46, hp: 34, reward: 99, color: 'gold' },
+          { id: 'c5_5', x: -0.72, z: 4380, w: 0.46, hp: 34, reward: 99, color: 'gold' }
+        ]
+      },
+      {
+        id: 6,
+        name: "Crossfire Viaduct",
+        theme: "sunset",
+        roadLength: 6100,
+        desc: "6.1km viaduct with 6 sequential multiplier gates and Red Brutes.",
+        towerHp: 2950,
+        enemyInterval: 1.6,
+        enemyBatch: 12,
+        enemySpeed: 205,
+        giantEnemyChance: 0.16,
+        orangeEnemyChance: 0.4,
+        gates: [
+          { id: 'g6_1', x: -0.42, z: 750, width: 0.64, op: 'mul', val: 2, label: '2X', speed: 1.5, amp: 0.25, phase: 0 },
+          { id: 'g6_2', x: 0.42, z: 1650, width: 0.64, op: 'mul', val: 3, label: '3X', speed: 1.5, amp: 0.25, phase: Math.PI },
+          { id: 'g6_3', x: -0.35, z: 2550, width: 0.62, op: 'add', val: 25, label: '+25', speed: 1.7, amp: 0.35, phase: 0.7 },
+          { id: 'g6_4', x: 0.35, z: 3450, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 1.8, amp: 0.35, phase: 2.1 },
+          { id: 'g6_5', x: -0.30, z: 4350, width: 0.62, op: 'add', val: 30, label: '+30', speed: 1.9, amp: 0.38, phase: 1.1 },
+          { id: 'g6_6', x: 0.0, z: 5250, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 2.0, amp: 0.48, phase: 2.8 }
+        ],
+        crates: [
+          { id: 'c6_1', x: -0.72, z: 2100, w: 0.44, hp: 22, reward: 40, color: 'blue' },
+          { id: 'c6_2', x: 0.72, z: 3000, w: 0.44, hp: 28, reward: 60, color: 'gold' },
+          { id: 'c6_3', x: -0.72, z: 4800, w: 0.46, hp: 34, reward: 99, color: 'gold' }
+        ]
+      },
+      {
+        id: 7,
+        name: "Emerald Canyon Stretch",
+        theme: "canyon",
+        roadLength: 6400,
+        desc: "6.4km emerald bridge with fast orange sprinters and +99 crates.",
+        towerHp: 3600,
+        enemyInterval: 1.45,
+        enemyBatch: 13,
+        enemySpeed: 215,
+        giantEnemyChance: 0.15,
+        orangeEnemyChance: 0.52,
+        gates: [
+          { id: 'g7_1', x: 0.0, z: 800, width: 0.64, op: 'mul', val: 3, label: '3X', speed: 2.0, amp: 0.52, phase: 0 },
+          { id: 'g7_2', x: 0.0, z: 1850, width: 0.60, op: 'add', val: 25, label: '+25', speed: 2.2, amp: 0.52, phase: Math.PI },
+          { id: 'g7_3', x: 0.0, z: 2950, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 2.1, amp: 0.48, phase: 1.1 },
+          { id: 'g7_4', x: 0.0, z: 4100, width: 0.60, op: 'add', val: 30, label: '+30', speed: 2.2, amp: 0.50, phase: 2.4 },
+          { id: 'g7_5', x: 0.0, z: 5350, width: 0.62, op: 'mul', val: 4, label: '4X', speed: 2.1, amp: 0.50, phase: 0.6 }
+        ],
+        crates: [
+          { id: 'c7_1', x: -0.70, z: 1350, w: 0.45, hp: 26, reward: 50, color: 'blue' },
+          { id: 'c7_2', x: 0.70, z: 1350, w: 0.45, hp: 26, reward: 50, color: 'gold' },
+          { id: 'c7_3', x: 0.70, z: 3550, w: 0.46, hp: 36, reward: 99, color: 'gold' },
+          { id: 'c7_4', x: -0.70, z: 4750, w: 0.46, hp: 36, reward: 99, color: 'blue' }
+        ]
+      },
+      {
+        id: 8,
+        name: "Gauntlet Megabridge",
+        theme: "canyon",
+        roadLength: 6800,
+        desc: "6.8km gauntlet pairing 4X gates against /2 and -20 red dividers.",
+        towerHp: 4400,
+        enemyInterval: 1.4,
+        enemyBatch: 14,
+        enemySpeed: 215,
+        giantEnemyChance: 0.18,
+        orangeEnemyChance: 0.45,
+        gates: [
+          { id: 'g8_1', x: -0.45, z: 850, width: 0.58, op: 'mul', val: 4, label: '4X', speed: 1.8, amp: 0.24, phase: 0 },
+          { id: 'g8_2', x: 0.45, z: 850, width: 0.58, op: 'div', val: 2, label: '/2', speed: 1.8, amp: 0.24, phase: 0 },
+          { id: 'g8_3', x: 0.0, z: 2100, width: 0.62, op: 'add', val: 30, label: '+30', speed: 1.9, amp: 0.45, phase: 1.1 },
+          { id: 'g8_4', x: 0.45, z: 3400, width: 0.58, op: 'mul', val: 4, label: '4X', speed: 2.0, amp: 0.24, phase: Math.PI },
+          { id: 'g8_5', x: -0.45, z: 3400, width: 0.58, op: 'sub', val: 20, label: '-20', speed: 2.0, amp: 0.24, phase: Math.PI },
+          { id: 'g8_6', x: 0.0, z: 4650, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 2.0, amp: 0.46, phase: 0.4 },
+          { id: 'g8_7', x: 0.0, z: 5850, width: 0.64, op: 'mul', val: 4, label: '4X', speed: 2.1, amp: 0.48, phase: 2.2 }
+        ],
+        crates: [
+          { id: 'c8_1', x: -0.72, z: 1480, w: 0.42, hp: 16, reward: 25, color: 'blue' },
+          { id: 'c8_2', x: 0.72, z: 2750, w: 0.46, hp: 36, reward: 99, color: 'gold' },
+          { id: 'c8_3', x: -0.72, z: 4050, w: 0.45, hp: 30, reward: 65, color: 'blue' },
+          { id: 'c8_4', x: 0.72, z: 5250, w: 0.46, hp: 36, reward: 99, color: 'gold' }
+        ]
+      },
+      {
+        id: 9,
+        name: "Neon Skyway",
+        theme: "neon",
+        roadLength: 7100,
+        desc: "7.1km midnight neon expressway with dual +99 convoys & armored giants.",
+        towerHp: 5400,
+        enemyInterval: 1.35,
+        enemyBatch: 15,
+        enemySpeed: 222,
+        giantEnemyChance: 0.22,
+        orangeEnemyChance: 0.5,
+        gates: [
+          { id: 'g9_1', x: -0.32, z: 850, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 1.8, amp: 0.34, phase: 0 },
+          { id: 'g9_2', x: 0.32, z: 2050, width: 0.62, op: 'mul', val: 4, label: '4X', speed: 2.0, amp: 0.34, phase: 1.8 },
+          { id: 'g9_3', x: 0.0, z: 3350, width: 0.64, op: 'add', val: 35, label: '+35', speed: 1.9, amp: 0.44, phase: 0.5 },
+          { id: 'g9_4', x: -0.30, z: 4650, width: 0.62, op: 'mul', val: 3, label: '3X', speed: 2.1, amp: 0.36, phase: 2.4 },
+          { id: 'g9_5', x: 0.0, z: 5950, width: 0.64, op: 'mul', val: 4, label: '4X', speed: 2.2, amp: 0.46, phase: 0.9 }
+        ],
+        crates: [
+          { id: 'c9_1', x: -0.72, z: 1450, w: 0.45, hp: 36, reward: 99, color: 'gold' },
+          { id: 'c9_2', x: 0.72, z: 1450, w: 0.45, hp: 36, reward: 99, color: 'gold' },
+          { id: 'c9_3', x: -0.72, z: 4000, w: 0.45, hp: 28, reward: 60, color: 'blue' },
+          { id: 'c9_4', x: 0.72, z: 4000, w: 0.45, hp: 28, reward: 60, color: 'blue' },
+          { id: 'c9_5', x: 0.72, z: 5300, w: 0.46, hp: 38, reward: 99, color: 'gold' }
+        ]
+      },
+      {
+        id: 10,
+        name: "Grand Citadel Marathon",
+        theme: "neon",
+        roadLength: 7500,
+        desc: "7.5km epic finale! 7 gate tiers, six +99 vaults & massive 500-mob wars!",
+        towerHp: 6800,
+        enemyInterval: 1.25,
+        enemyBatch: 17,
+        enemySpeed: 228,
+        giantEnemyChance: 0.25,
+        orangeEnemyChance: 0.55,
+        gates: [
+          { id: 'g10_1', x: -0.36, z: 800, width: 0.64, op: 'mul', val: 4, label: '4X', speed: 1.9, amp: 0.32, phase: 0 },
+          { id: 'g10_2', x: 0.36, z: 1850, width: 0.64, op: 'mul', val: 4, label: '4X', speed: 2.1, amp: 0.32, phase: Math.PI },
+          { id: 'g10_3', x: 0.0, z: 2900, width: 0.54, op: 'sub', val: 20, label: '-20', speed: 2.3, amp: 0.52, phase: 0.5 },
+          { id: 'g10_4', x: -0.30, z: 3950, width: 0.64, op: 'add', val: 40, label: '+40', speed: 2.0, amp: 0.35, phase: 1.4 },
+          { id: 'g10_5', x: 0.30, z: 5000, width: 0.64, op: 'mul', val: 3, label: '3X', speed: 2.2, amp: 0.35, phase: 2.6 },
+          { id: 'g10_6', x: 0.0, z: 6050, width: 0.54, op: 'div', val: 2, label: '/2', speed: 2.4, amp: 0.52, phase: 0.8 },
+          { id: 'g10_7', x: 0.0, z: 6750, width: 0.66, op: 'mul', val: 4, label: '4X', speed: 2.3, amp: 0.48, phase: 1.9 }
+        ],
+        crates: [
+          { id: 'c10_1', x: -0.72, z: 1320, w: 0.45, hp: 38, reward: 99, color: 'gold' },
+          { id: 'c10_2', x: 0.72, z: 1320, w: 0.45, hp: 38, reward: 99, color: 'gold' },
+          { id: 'c10_3', x: -0.72, z: 3420, w: 0.45, hp: 38, reward: 99, color: 'blue' },
+          { id: 'c10_4', x: 0.72, z: 3420, w: 0.45, hp: 38, reward: 99, color: 'blue' },
+          { id: 'c10_5', x: -0.72, z: 5520, w: 0.46, hp: 40, reward: 99, color: 'gold' },
+          { id: 'c10_6', x: 0.72, z: 5520, w: 0.46, hp: 40, reward: 99, color: 'gold' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. GAME ENGINE & DEEP 3D PERSPECTIVE PROJECTION
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Persistence for completed levels
+    let completedLevels = {};
+    try {
+      const saved = localStorage.getItem('mob_cannon_completed');
+      if (saved) completedLevels = JSON.parse(saved);
+    } catch (e) {}
+
+    function saveProgress(levelId) {
+      completedLevels[levelId] = true;
+      try {
+        localStorage.setItem('mob_cannon_completed', JSON.stringify(completedLevels));
+      } catch (e) {}
+    }
+
+    // Deep 3D Perspective Projection:
+    // Flatter, elongated camera angle so the full highway from cannon to citadel
+    // is clearly visible with minimal horizon compression.
+    function projectWorld(x, worldZ) {
+      const roadLen = state.roadLength || 4500;
+      const u = Math.max(-0.08, Math.min(1.06, 1 - worldZ / roadLen));
+
+      const topY = height * 0.085;
+      const bottomY = height * 0.945;
+
+      const perspectiveFactor = 1.15;
+      const perspT = u / (1 + perspectiveFactor * (1 - u));
+
+      const sy = topY + (bottomY - topY) * perspT;
+
+      const maxHalfWidth = Math.min(width * 0.46, 390);
+      const minHalfWidth = maxHalfWidth * 0.42;
+      const halfWidth = minHalfWidth + (maxHalfWidth - minHalfWidth) * perspT;
+
+      const sx = width * 0.5 + x * halfWidth;
+      const scale = 0.38 + 0.62 * perspT;
+
+      return { sx, sy, scale, halfWidth, perspT };
+    }
+
+    function screenToBridgeX(clientX) {
+      const p = projectWorld(0, 95);
+      const normX = (clientX - width * 0.5) / p.halfWidth;
+      return Math.max(-0.84, Math.min(0.84, normX));
+    }
+
+    // Game State
+    const MAX_BLUE_UNITS = 550;
+    const MAX_RED_UNITS = 460;
+
+    const state = {
+      status: 'start', // 'start' | 'playing' | 'victory' | 'defeat'
+      currentLevelIdx: 0,
+      roadLength: 4500,
+      time: 0,
+      lives: 5,
+      maxLives: 5,
+      lifelineInvuln: 0,
+      screenFlash: 0,
+      cannonX: 0,
+      targetCannonX: 0,
+      cannonRecoil: 0,
+      isFiring: false,
+      fireCooldown: 0,
+      giantCharge: 0, // 0 to 100
+      towerHp: 650,
+      towerMaxHp: 650,
+      towerPhase: 3, // 3-Phase Citadel Armor (P3 -> P2 -> P1)
+      towerHitFlash: 0,
+      enemySpawnTimer: 0,
+      shakeTime: 0,
+      shakeIntensity: 0,
+      keys: { left: false, right: false, space: false },
+      blueUnits: [],
+      redUnits: [],
+      bullets: [],
+      gates: [],
+      crates: [],
+      shockwaves: [],
+      particles: [],
+      floatingTexts: [],
+      scenery: []
+    };
+
+    function initRoadsideScenery(roadLen) {
+      state.scenery = [];
+      const spacing = 420;
+      let idx = 0;
+      for (let z = 220; z < roadLen - 160; z += spacing) {
+        state.scenery.push({ side: -1, z, offset: idx * 0.7 });
+        state.scenery.push({ side: 1, z: z + spacing * 0.45, offset: idx * 1.3 + 1.1 });
+        idx++;
+      }
+    }
+
+    // Load a specific level (0-indexed)
+    function loadLevel(idx) {
+      state.currentLevelIdx = idx;
+      const lvl = LEVELS[idx];
+      state.roadLength = lvl.roadLength;
+      state.time = 0;
+      state.lives = 5;
+      state.maxLives = 5;
+      state.lifelineInvuln = 0;
+      state.screenFlash = 0;
+      state.cannonX = 0;
+      state.targetCannonX = 0;
+      state.cannonRecoil = 0;
+      state.fireCooldown = 0;
+      state.giantCharge = 0;
+      state.towerHp = lvl.towerHp;
+      state.towerMaxHp = lvl.towerHp;
+      state.towerPhase = 3;
+      state.towerHitFlash = 0;
+      state.enemySpawnTimer = 0.4;
+      state.shakeTime = 0;
+
+      state.blueUnits = [];
+      state.redUnits = [];
+      state.bullets = [];
+      state.shockwaves = [];
+      state.particles = [];
+      state.floatingTexts = [];
+
+      initRoadsideScenery(lvl.roadLength);
+
+      state.gates = lvl.gates.map(g => ({
+        ...g,
+        baseX: g.x,
+        currentX: g.x,
+        pulse: 0
+      }));
+
+      state.crates = lvl.crates.map(c => ({
+        ...c,
+        maxHp: c.hp,
+        hitFlash: 0,
+        recoil: 0,
+        destroyed: false,
+        respawnTimer: 0
+      }));
+
+      // Spawn initial enemy waves staggered along the upper highway
+      spawnEnemyWave(Math.max(6, Math.floor(lvl.enemyBatch * 0.9)), lvl.roadLength - 260);
+      spawnEnemyWave(Math.max(5, Math.floor(lvl.enemyBatch * 0.75)), lvl.roadLength * 0.72);
+      spawnEnemyWave(Math.max(4, Math.floor(lvl.enemyBatch * 0.6)), lvl.roadLength * 0.50);
+
+      updateHUD();
+    }
+
+    // Spawning Helpers
+    function spawnBlueUnit(x, worldZ, isGiant = false, inheritedGates = null) {
+      if (state.blueUnits.length >= MAX_BLUE_UNITS && !isGiant) return;
+      const passedGates = inheritedGates ? new Set(inheritedGates) : new Set();
+      state.blueUnits.push({
+        x: Math.max(-0.88, Math.min(0.88, x + (Math.random() - 0.5) * 0.05)),
+        z: worldZ + (Math.random() - 0.5) * 28,
+        vx: (Math.random() - 0.5) * 0.06,
+        speed: isGiant ? 235 : 320 + Math.random() * 35,
+        hp: isGiant ? 6 : 1,
+        maxHp: isGiant ? 6 : 1,
+        isGiant,
+        phase: Math.random() * Math.PI * 2,
+        passedGates
+      });
+    }
+
+    function spawnEnergyBolt(x, worldZ) {
+      state.bullets.push({
+        x,
+        z: worldZ,
+        speed: 1450,
+        damage: 1
+      });
+    }
+
+    function spawnEnemyWave(count, startWorldZ) {
+      const lvl = LEVELS[state.currentLevelIdx];
+      for (let i = 0; i < count; i++) {
+        if (state.redUnits.length >= MAX_RED_UNITS) break;
+        const isGiant = Math.random() < lvl.giantEnemyChance;
+        const isOrange = !isGiant && Math.random() < lvl.orangeEnemyChance;
+        const spreadX = (Math.random() - 0.5) * 1.38;
+        state.redUnits.push({
+          x: Math.max(-0.86, Math.min(0.86, spreadX)),
+          z: startWorldZ - Math.random() * 140,
+          vx: 0,
+          speed: (isGiant ? lvl.enemySpeed * 0.78 : (isOrange ? lvl.enemySpeed * 1.18 : lvl.enemySpeed)) * (0.92 + Math.random() * 0.16),
+          hp: isGiant ? 5 : 1,
+          maxHp: isGiant ? 5 : 1,
+          isGiant,
+          isOrange,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function addParticles(x, worldZ, color, count = 8, speedScale = 1) {
+      const p = projectWorld(x, worldZ);
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const spd = (45 + Math.random() * 115) * speedScale * Math.max(0.45, p.scale);
+        state.particles.push({
+          sx: p.sx,
+          sy: p.sy - 8 * p.scale,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - 45 * p.scale,
+          size: (2.5 + Math.random() * 3.5) * Math.max(0.45, p.scale),
+          color,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6
+        });
+      }
+    }
+
+    function addFloatingText(x, worldZ, text, color = '#ffffff', size = 20) {
+      const p = projectWorld(x, worldZ);
+      state.floatingTexts.push({
+        sx: p.sx,
+        sy: p.sy - 18 * p.scale,
+        vy: -55,
+        text,
+        color,
+        size: size * Math.max(0.7, p.scale),
+        life: 0.85,
+        maxLife: 0.85
+      });
+    }
+
+    function triggerShake(intensity = 6, duration = 0.2) {
+      state.shakeIntensity = intensity;
+      state.shakeTime = duration;
+    }
+
+    function tryLaunchGiant() {
+      if (state.giantCharge >= 100 && state.status === 'playing') {
+        state.giantCharge = 0;
+        state.cannonRecoil = 1.4;
+        spawnBlueUnit(state.cannonX, 240, true);
+        sound.playGiantLaunch();
+        addFloatingText(state.cannonX, 300, 'GIANT CHAMPION!', '#fde047', 22);
+        addParticles(state.cannonX, 240, '#38bdf8', 14, 1.3);
+        triggerShake(5, 0.15);
+      }
+    }
+
+    // =========================================================================
+    // 4. INPUT HANDLING (Mouse, Touch, Keyboard)
+    // =========================================================================
+    let pointerActive = false;
+
+    function handlePointerDown(e) {
+      sound.init();
+      if (state.status !== 'playing') return;
+      pointerActive = true;
+      state.isFiring = true;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      state.targetCannonX = screenToBridgeX(clientX);
+    }
+
+    function handlePointerMove(e) {
+      if (!pointerActive || state.status !== 'playing') return;
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      state.targetCannonX = screenToBridgeX(clientX);
+    }
+
+    function handlePointerUp() {
+      if (pointerActive) {
+        pointerActive = false;
+        state.isFiring = false;
+        tryLaunchGiant();
+      }
+    }
+
+    canvas.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+
+    canvas.addEventListener('touchstart', handlePointerDown, { passive: true });
+    window.addEventListener('touchmove', handlePointerMove, { passive: true });
+    window.addEventListener('touchend', handlePointerUp);
+
+    window.addEventListener('keydown', (e) => {
+      sound.init();
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        state.keys.left = true;
+        state.isFiring = true;
+      }
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        state.keys.right = true;
+        state.isFiring = true;
+      }
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        state.keys.space = true;
+        state.isFiring = true;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') state.keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') state.keys.right = false;
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') state.keys.space = false;
+
+      if (!state.keys.left && !state.keys.right && !state.keys.space && !pointerActive) {
+        state.isFiring = false;
+        tryLaunchGiant();
+      }
+    });
+
+    // =========================================================================
+    // 5. SIMULATION UPDATE LOOP (LONG HIGHWAY PHYSICS + LIFELINE SHIELD)
+    // =========================================================================
+    function update(dt) {
+      state.time += dt;
+
+      if (state.shakeTime > 0) {
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+      }
+      if (state.lifelineInvuln > 0) {
+        state.lifelineInvuln = Math.max(0, state.lifelineInvuln - dt);
+      }
+      if (state.screenFlash > 0) {
+        state.screenFlash = Math.max(0, state.screenFlash - dt * 2.2);
+      }
+
+      // Update expanding Lifeline shockwaves
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.z += sw.speed * dt;
+        sw.life -= dt;
+        for (let j = state.redUnits.length - 1; j >= 0; j--) {
+          const r = state.redUnits[j];
+          if (Math.abs(r.z - sw.z) < 95) {
+            addParticles(r.x, r.z, '#38bdf8', 7, 1.1);
+            if (!r.isGiant || r.hp <= 3) {
+              state.redUnits.splice(j, 1);
+            } else {
+              r.hp -= 3;
+              r.z += 260;
+            }
+          }
+        }
+        if (sw.life <= 0 || sw.z > sw.maxZ) {
+          state.shockwaves.splice(i, 1);
+        }
+      }
+
+      // Update particles & floating texts
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.sx += pt.vx * dt;
+        pt.sy += pt.vy * dt;
+        pt.vy += 260 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.sy += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      // Animate gates smoothly even on start preview
+      for (const g of state.gates) {
+        if (g.speed > 0 && g.amp > 0) {
+          g.currentX = g.baseX + Math.sin(state.time * g.speed + g.phase) * g.amp;
+          const halfW = g.width * 0.5;
+          g.currentX = Math.max(-0.92 + halfW, Math.min(0.92 - halfW, g.currentX));
+        }
+        if (g.pulse > 0) g.pulse = Math.max(0, g.pulse - dt * 4);
+      }
+
+      if (state.status !== 'playing') return;
+
+      const lvl = LEVELS[state.currentLevelIdx];
+
+      // Respawn shattered supply crates after 20 seconds so long battles stay tactical
+      for (const c of state.crates) {
+        if (c.destroyed && c.respawnTimer > 0) {
+          c.respawnTimer -= dt;
+          if (c.respawnTimer <= 0) {
+            c.destroyed = false;
+            c.hp = c.maxHp;
+            c.hitFlash = 0.8;
+            addParticles(c.x, c.z, c.color === 'gold' ? '#fde047' : '#38bdf8', 10, 0.9);
+          }
+        }
+        if (c.hitFlash > 0) c.hitFlash = Math.max(0, c.hitFlash - dt * 6);
+        if (c.recoil > 0) c.recoil = Math.max(0, c.recoil - dt * 6);
+      }
+
+      // Keyboard cannon steering
+      const keySpeed = 1.45;
+      if (state.keys.left) {
+        state.targetCannonX = Math.max(-0.84, state.targetCannonX - keySpeed * dt);
+      }
+      if (state.keys.right) {
+        state.targetCannonX = Math.min(0.84, state.targetCannonX + keySpeed * dt);
+      }
+
+      // Smooth cannon horizontal interpolation & recoil recovery
+      state.cannonX += (state.targetCannonX - state.cannonX) * Math.min(1, dt * 18);
+      if (state.cannonRecoil > 0) {
+        state.cannonRecoil = Math.max(0, state.cannonRecoil - dt * 5);
+      }
+      if (state.towerHitFlash > 0) {
+        state.towerHitFlash = Math.max(0, state.towerHitFlash - dt * 5);
+      }
+
+      // Cannon Firing & Giant Charge
+      if (state.isFiring) {
+        state.giantCharge = Math.min(100, state.giantCharge + dt * 36);
+        state.fireCooldown -= dt;
+        if (state.fireCooldown <= 0) {
+          state.fireCooldown = 0.145;
+          state.cannonRecoil = 0.7;
+          spawnBlueUnit(state.cannonX, 230, false);
+          spawnEnergyBolt(state.cannonX, 245);
+          sound.playShoot();
+        }
+      } else {
+        state.giantCharge = Math.max(0, state.giantCharge - dt * 18);
+      }
+
+      // Update Energy Bolts
+      for (let i = state.bullets.length - 1; i >= 0; i--) {
+        const b = state.bullets[i];
+        b.z += b.speed * dt;
+        let consumed = false;
+
+        // Check Crate Hits
+        for (const c of state.crates) {
+          if (c.destroyed) continue;
+          if (Math.abs(b.z - c.z) < 42 && Math.abs(b.x - c.x) < c.w * 0.52) {
+            damageCrate(c, b.damage);
+            consumed = true;
+            break;
+          }
+        }
+
+        // Check Enemy Hits
+        if (!consumed) {
+          for (let j = state.redUnits.length - 1; j >= 0; j--) {
+            const r = state.redUnits[j];
+            const hitRadius = r.isGiant ? 0.11 : 0.065;
+            if (Math.abs(b.z - r.z) < 38 && Math.abs(b.x - r.x) < hitRadius) {
+              r.hp -= b.damage;
+              addParticles(r.x, r.z, '#38bdf8', 4, 0.7);
+              if (r.hp <= 0) {
+                addParticles(r.x, r.z, r.isOrange ? '#fb923c' : '#f87171', 8, 1.0);
+                state.redUnits.splice(j, 1);
+              }
+              consumed = true;
+              break;
+            }
+          }
+        }
+
+        if (consumed || b.z > state.roadLength) {
+          state.bullets.splice(i, 1);
+        }
+      }
+
+      // Update Blue Units (advancing +z toward Fortress)
+      for (let i = state.blueUnits.length - 1; i >= 0; i--) {
+        const u = state.blueUnits[i];
+        u.z += u.speed * dt;
+        u.x += u.vx * dt;
+        u.vx *= 0.94;
+        u.phase += dt * 15;
+        u.x = Math.max(-0.88, Math.min(0.88, u.x));
+
+        // 1. Check Gate Pass-Through
+        for (const g of state.gates) {
+          if (!u.passedGates.has(g.id) && Math.abs(u.z - g.z) < 28 && Math.abs(u.x - g.currentX) < g.width * 0.5) {
+            u.passedGates.add(g.id);
+            g.pulse = 1.0;
+
+            if (g.op === 'mul') {
+              sound.playMultiply(true);
+              const clones = g.val - 1;
+              for (let k = 0; k < clones; k++) {
+                spawnBlueUnit(u.x + (Math.random() - 0.5) * 0.14, u.z - 14 - Math.random() * 18, u.isGiant, u.passedGates);
+              }
+              addParticles(u.x, u.z, '#38bdf8', 5, 0.8);
+            } else if (g.op === 'add') {
+              sound.playMultiply(true);
+              // Bonus troopers triggered once per gate wave
+              if (!g._waveBonusTime || state.time - g._waveBonusTime > 0.45) {
+                g._waveBonusTime = state.time;
+                const bonusCount = Math.min(g.val, 35);
+                for (let k = 0; k < bonusCount; k++) {
+                  spawnBlueUnit(g.currentX + (Math.random() - 0.5) * g.width * 0.7, g.z + 18, false, u.passedGates);
+                }
+                addFloatingText(g.currentX, g.z + 40, `+${g.val}`, '#7dd3fc', 21);
+              }
+            } else if (g.op === 'sub') {
+              sound.playMultiply(false);
+              addParticles(u.x, u.z, '#fb7185', 8, 1.0);
+              state.blueUnits.splice(i, 1);
+              break;
+            } else if (g.op === 'div') {
+              sound.playMultiply(false);
+              if (Math.random() < 1 - 1 / g.val) {
+                addParticles(u.x, u.z, '#fb7185', 8, 1.0);
+                state.blueUnits.splice(i, 1);
+                break;
+              }
+            }
+          }
+        }
+        if (!state.blueUnits[i]) continue;
+
+        // 2. Check Crate Collision
+        let hitCrate = false;
+        for (const c of state.crates) {
+          if (c.destroyed) continue;
+          if (Math.abs(u.z - c.z) < 36 && Math.abs(u.x - c.x) < c.w * 0.52) {
+            damageCrate(c, u.isGiant ? 5 : 1);
+            if (!u.isGiant) {
+              state.blueUnits.splice(i, 1);
+              hitCrate = true;
+            } else {
+              u.z -= 28;
+            }
+            break;
+          }
+        }
+        if (hitCrate) continue;
+
+        // 3. Check Clash with Enemy Units
+        let diedInClash = false;
+        for (let j = state.redUnits.length - 1; j >= 0; j--) {
+          const r = state.redUnits[j];
+          const clashDistZ = (u.isGiant || r.isGiant) ? 42 : 30;
+          const clashDistX = (u.isGiant || r.isGiant) ? 0.11 : 0.075;
+          if (Math.abs(u.z - r.z) < clashDistZ && Math.abs(u.x - r.x) < clashDistX) {
+            sound.playClash();
+            const dmgToRed = u.hp;
+            const dmgToBlue = r.hp;
+            r.hp -= dmgToRed;
+            u.hp -= dmgToBlue;
+
+            addParticles((u.x + r.x) * 0.5, (u.z + r.z) * 0.5, '#ffffff', 6, 0.9);
+
+            if (r.hp <= 0) {
+              addParticles(r.x, r.z, r.isOrange ? '#fb923c' : '#f87171', r.isGiant ? 16 : 6, 1.0);
+              state.redUnits.splice(j, 1);
+            } else {
+              r.z += 18;
+            }
+
+            if (u.hp <= 0) {
+              addParticles(u.x, u.z, '#38bdf8', u.isGiant ? 16 : 6, 1.0);
+              state.blueUnits.splice(i, 1);
+              diedInClash = true;
+              break;
+            } else {
+              u.z -= 16;
+            }
+          }
+        }
+        if (diedInClash) continue;
+
+        // 4. Check Enemy Fortress Impact & 3-Phase Citadel Armor Breaks
+        if (u.z >= state.roadLength - 55) {
+          const dmg = u.isGiant ? 10 : 2;
+          state.towerHp = Math.max(0, state.towerHp - dmg);
+          state.towerHitFlash = 1.0;
+          sound.playCrateHit();
+          addParticles(u.x, state.roadLength - 40, '#facc15', u.isGiant ? 18 : 7, 1.1);
+          if (u.isGiant) {
+            addFloatingText(u.x, state.roadLength - 60, `-${dmg}`, '#fde047', 24);
+            triggerShake(6, 0.18);
+          }
+          state.blueUnits.splice(i, 1);
+
+          // Check 3-Phase Citadel Transitions (Phase 3 -> Phase 2 at 66%, Phase 2 -> Phase 1 at 33%)
+          const hpRatio = state.towerHp / state.towerMaxHp;
+          if (state.towerPhase === 3 && hpRatio <= 0.66 && state.towerHp > 0) {
+            state.towerPhase = 2;
+            sound.playLifelineSave();
+            triggerShake(10, 0.3);
+            addFloatingText(0, state.roadLength - 140, '⚠️ CITADEL PHASE 2! COUNTER-SURGE!', '#fde047', 24);
+            spawnEnemyWave(lvl.enemyBatch + 6, state.roadLength - 130);
+          } else if (state.towerPhase === 2 && hpRatio <= 0.33 && state.towerHp > 0) {
+            state.towerPhase = 1;
+            sound.playLifelineSave();
+            triggerShake(12, 0.35);
+            addFloatingText(0, state.roadLength - 140, '🔥 FINAL CITADEL PHASE! REINFORCEMENTS!', '#fda4af', 24);
+            spawnEnemyWave(lvl.enemyBatch + 10, state.roadLength - 130);
+          }
+
+          if (state.towerHp <= 0) {
+            handleVictory();
+            return;
+          }
+        }
+      }
+
+      // Enemy Wave Spawner (intensifies slightly in lower citadel phases)
+      state.enemySpawnTimer -= dt;
+      if (state.enemySpawnTimer <= 0) {
+        const phaseSpeedup = state.towerPhase === 1 ? 0.82 : (state.towerPhase === 2 ? 0.90 : 1.0);
+        state.enemySpawnTimer = lvl.enemyInterval * phaseSpeedup;
+        const extraBatch = state.towerPhase === 1 ? 4 : (state.towerPhase === 2 ? 2 : 0);
+        spawnEnemyWave(lvl.enemyBatch + extraBatch, state.roadLength - 110);
+      }
+
+      // Update Red / Orange Enemy Units (actively steering & charging toward the player's cannon)
+      const cannonTargetZ = 95;
+      for (let i = state.redUnits.length - 1; i >= 0; i--) {
+        const r = state.redUnits[i];
+        const dxToCannon = state.cannonX - r.x;
+        const dzToCannon = Math.max(60, r.z - cannonTargetZ);
+
+        // Homing strength increases as enemies close in on the cannon
+        const proximity = 1 - Math.max(0, Math.min(1, r.z / state.roadLength));
+        const homingStrength = 0.42 + 0.68 * proximity;
+        const desiredVx = Math.max(-0.85, Math.min(0.85, (dxToCannon / (dzToCannon / r.speed)) * homingStrength));
+
+        r.x += (desiredVx + r.vx) * dt;
+        r.z -= r.speed * dt;
+        r.vx *= 0.90;
+        r.phase += dt * 14;
+        r.x = Math.max(-0.88, Math.min(0.88, r.x));
+
+        // Enemy reaches the cannon's front defense perimeter
+        if (r.z <= 140) {
+          state.redUnits.splice(i, 1);
+          triggerLifeline(r.x);
+          if (state.status === 'defeat') return;
+        }
+      }
+
+      // Soft crowd separation
+      applyCrowdSeparation(state.blueUnits, 0.032);
+      applyCrowdSeparation(state.redUnits, 0.034);
+
+      updateHUD();
+    }
+
+    // Player Lifeline Shield Activation
+    function triggerLifeline(impactX) {
+      if (state.lifelineInvuln > 0) {
+        addParticles(impactX, 145, '#38bdf8', 8, 1.0);
+        return;
+      }
+
+      state.lives = Math.max(0, state.lives - 1);
+      updateHUD();
+
+      if (state.lives <= 0) {
+        handleDefeat();
+        return;
+      }
+
+      state.lifelineInvuln = 1.25;
+      state.screenFlash = 0.85;
+      sound.playLifelineSave();
+      triggerShake(11, 0.32);
+
+      state.shockwaves.push({
+        z: 135,
+        maxZ: 1450,
+        speed: 1450,
+        life: 0.8,
+        maxLife: 0.8
+      });
+
+      addParticles(impactX, 145, '#38bdf8', 24, 1.5);
+      addParticles(state.cannonX, 145, '#fde047', 18, 1.3);
+      addFloatingText(state.cannonX, 230, `LIFELINE SAVED! (${state.lives} ❤️ LEFT)`, '#fde047', 23);
+    }
+
+    function damageCrate(crate, amount) {
+      if (crate.destroyed) return;
+      crate.hp -= amount;
+      crate.hitFlash = 1.0;
+      crate.recoil = 1.0;
+      sound.playCrateHit();
+      addParticles(crate.x, crate.z, crate.color === 'gold' ? '#facc15' : '#38bdf8', 4, 0.7);
+
+      if (crate.hp <= 0) {
+        crate.destroyed = true;
+        crate.respawnTimer = 20;
+        sound.playCrateShatter();
+        triggerShake(8, 0.25);
+        addParticles(crate.x, crate.z, crate.color === 'gold' ? '#fde047' : '#38bdf8', 22, 1.4);
+
+        if (crate.reward >= 99 && state.lives < state.maxLives) {
+          state.lives++;
+          addFloatingText(crate.x, crate.z, `+${crate.reward} & +1 LIFE ❤️!`, '#fda4af', 24);
+        } else {
+          addFloatingText(crate.x, crate.z, `+${crate.reward} TROOPERS!`, '#fde047', 24);
+        }
+
+        const spawnCount = Math.min(crate.reward, 75);
+        for (let k = 0; k < spawnCount; k++) {
+          spawnBlueUnit(
+            crate.x + (Math.random() - 0.5) * crate.w * 0.85,
+            crate.z + (Math.random() - 0.5) * 45,
+            false
+          );
+        }
+      }
+    }
+
+    function applyCrowdSeparation(units, minSepX) {
+      const len = units.length;
+      if (len < 2) return;
+      const step = len > 180 ? 2 : 1;
+      for (let i = 0; i < len; i += step) {
+        const a = units[i];
+        for (let j = i + 1; j < Math.min(len, i + 14); j++) {
+          const b = units[j];
+          const dz = Math.abs(a.z - b.z);
+          if (dz < 22) {
+            const dx = a.x - b.x;
+            if (Math.abs(dx) < minSepX) {
+              const push = (dx >= 0 ? 1 : -1) * 0.25;
+              a.vx += push;
+              b.vx -= push;
+            }
+          }
+        }
+      }
+    }
+
+    function handleVictory() {
+      if (state.status !== 'playing') return;
+      state.status = 'victory';
+      state.isFiring = false;
+      const lvl = LEVELS[state.currentLevelIdx];
+      saveProgress(lvl.id);
+      sound.playVictory();
+      triggerShake(10, 0.35);
+      addParticles(0, state.roadLength - 30, '#facc15', 45, 1.6);
+
+      document.getElementById('victory-title').textContent =
+        lvl.id === 10 ? 'ALL 10 LEVELS CONQUERED!' : `LEVEL ${lvl.id} CLEARED!`;
+      document.getElementById('victory-subtitle').textContent =
+        lvl.id === 10 ? 'You are the Ultimate Mob Cannon Commander!' : `${lvl.name} Fortress Destroyed!`;
+
+      const nextBtn = document.getElementById('btn-next-level');
+      nextBtn.textContent = lvl.id === 10 ? '↻ PLAY FROM LEVEL 1' : `LEVEL ${lvl.id + 1} ➔`;
+
+      overlayVictory.classList.remove('hidden');
+      updateHUD();
+    }
+
+    function handleDefeat() {
+      if (state.status !== 'playing') return;
+      state.status = 'defeat';
+      state.isFiring = false;
+      sound.playDefeat();
+      triggerShake(12, 0.35);
+      overlayDefeat.classList.remove('hidden');
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 6. 3D-SHADED CANVAS RENDERER
+    // =========================================================================
+    function render() {
+      ctx.save();
+
+      if (state.shakeTime > 0) {
+        const mag = state.shakeIntensity * (state.shakeTime / 0.25);
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+
+      const lvl = LEVELS[state.currentLevelIdx];
+      const theme = THEMES[lvl.theme] || THEMES.tropical;
+
+      drawEnvironment(theme);
+      drawBridge(theme);
+      drawScenery(theme);
+      drawLifelineBarrier();
+      drawShockwaves();
+      drawFortressTower();
+
+      // Depth-sort all dynamic entities from far (high worldZ) to near (low worldZ)
+      const renderQueue = [];
+
+      for (const g of state.gates) {
+        renderQueue.push({ z: g.z, type: 'gate', obj: g });
+      }
+      for (const c of state.crates) {
+        if (!c.destroyed) renderQueue.push({ z: c.z, type: 'crate', obj: c });
+      }
+      for (const u of state.blueUnits) {
+        renderQueue.push({ z: u.z, type: 'blue', obj: u });
+      }
+      for (const r of state.redUnits) {
+        renderQueue.push({ z: r.z, type: r.isOrange ? 'orange' : 'red', obj: r });
+      }
+      for (const b of state.bullets) {
+        renderQueue.push({ z: b.z, type: 'bullet', obj: b });
+      }
+
+      renderQueue.sort((a, b) => b.z - a.z);
+
+      for (const item of renderQueue) {
+        if (item.type === 'gate') drawGate(item.obj);
+        else if (item.type === 'crate') drawCrate(item.obj);
+        else if (item.type === 'blue') drawCharacter(item.obj, 'blue');
+        else if (item.type === 'red') drawCharacter(item.obj, 'red');
+        else if (item.type === 'orange') drawCharacter(item.obj, 'orange');
+        else if (item.type === 'bullet') drawBullet(item.obj);
+      }
+
+      drawCannon();
+      drawParticlesAndText();
+      drawRoadMiniMap();
+
+      // Screen-edge flash when Lifeline Shield discharges
+      if (state.screenFlash > 0) {
+        const flashGrad = ctx.createRadialGradient(
+          width * 0.5, height * 0.5, width * 0.22,
+          width * 0.5, height * 0.5, width * 0.75
+        );
+        flashGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        flashGrad.addColorStop(1, `rgba(56, 189, 248, ${state.screenFlash * 0.42})`);
+        ctx.fillStyle = flashGrad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      ctx.restore();
+    }
+
+    function drawEnvironment(theme) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, theme.skyTop);
+      skyGrad.addColorStop(0.085, theme.skyMid);
+      skyGrad.addColorStop(0.092, theme.seaTop);
+      skyGrad.addColorStop(0.55, theme.seaBot);
+      skyGrad.addColorStop(1, theme.seaBot);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Radiant Sun / Moon Orb with atmospheric bloom on horizon
+      const sunX = width * 0.78;
+      const sunY = height * 0.052;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 3, sunX, sunY, 105);
+      sunGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      sunGlow.addColorStop(0.25, theme === THEMES.neon ? 'rgba(56, 189, 248, 0.45)' : 'rgba(254, 240, 138, 0.55)');
+      sunGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = sunGlow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 105, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Horizon clouds / stars
+      ctx.fillStyle = theme === THEMES.neon ? 'rgba(255, 255, 255, 0.6)' : 'rgba(255, 255, 255, 0.42)';
+      if (theme === THEMES.neon) {
+        for (let i = 0; i < 24; i++) {
+          const sx = ((i * 197) % width);
+          const sy = ((i * 53) % (height * 0.08));
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+      } else {
+        const cloudShift = (state.time * 8) % width;
+        drawCloud((width * 0.15 + cloudShift) % width, height * 0.036, 44);
+        drawCloud((width * 0.62 + cloudShift * 0.7) % width, height * 0.048, 54);
+      }
+
+      // Volumetric Horizon Mist Band
+      const mistGrad = ctx.createLinearGradient(0, height * 0.065, 0, height * 0.155);
+      mistGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      mistGrad.addColorStop(0.45, theme === THEMES.neon ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.30)');
+      mistGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = mistGrad;
+      ctx.fillRect(0, height * 0.065, width, height * 0.09);
+
+      // Shimmering sea / canyon ripples
+      for (let i = 0; i < 18; i++) {
+        const y = height * 0.105 + i * (height * 0.049);
+        const waveX = Math.sin(state.time * 1.6 + i * 0.8) * 28;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(width * 0.02 + waveX, y);
+        ctx.lineTo(width * 0.19 + waveX, y);
+        ctx.moveTo(width * 0.79 - waveX, y + 10);
+        ctx.lineTo(width * 0.97 - waveX, y + 10);
+        ctx.stroke();
+      }
+    }
+
+    function drawCloud(x, y, r) {
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
+      ctx.arc(x + r * 0.4, y - r * 0.1, r * 0.42, 0, Math.PI * 2);
+      ctx.arc(x - r * 0.4, y + r * 0.05, r * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBridge(theme) {
+      const roadLen = state.roadLength;
+      const topL = projectWorld(-1, roadLen);
+      const topR = projectWorld(1, roadLen);
+      const botL = projectWorld(-1, -120);
+      const botR = projectWorld(1, -120);
+
+      // Concrete Viaduct Support Piers descending into the sea
+      for (let z = 350; z < roadLen - 200; z += 550) {
+        const pL = projectWorld(-0.92, z);
+        const pR = projectWorld(0.92, z);
+        const pierW = 14 * pL.scale;
+        const pierH = 65 * pL.scale;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+        ctx.fillRect(pL.sx - pierW * 0.5, pL.sy + 6 * pL.scale, pierW, pierH);
+        ctx.fillRect(pR.sx - pierW * 0.5, pR.sy + 6 * pR.scale, pierW, pierH);
+      }
+
+      // Bridge underside / 3D thickness
+      ctx.fillStyle = theme.railOuter;
+      ctx.beginPath();
+      ctx.moveTo(topL.sx - 8, topL.sy);
+      ctx.lineTo(topR.sx + 8, topR.sy);
+      ctx.lineTo(botR.sx + 24, botR.sy + 28);
+      ctx.lineTo(botL.sx - 24, botL.sy + 28);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main long highway deck
+      const deckGrad = ctx.createLinearGradient(0, topL.sy, 0, botL.sy);
+      deckGrad.addColorStop(0, theme.deckTop);
+      deckGrad.addColorStop(1, theme.deckBot);
+      ctx.fillStyle = deckGrad;
+      ctx.beginPath();
+      ctx.moveTo(topL.sx, topL.sy);
+      ctx.lineTo(topR.sx, topR.sy);
+      ctx.lineTo(botR.sx, botR.sy);
+      ctx.lineTo(botL.sx, botL.sy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Center highway lighting sheen
+      const sheenGrad = ctx.createLinearGradient(botL.sx, 0, botR.sx, 0);
+      sheenGrad.addColorStop(0, 'rgba(0, 0, 0, 0.08)');
+      sheenGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.22)');
+      sheenGrad.addColorStop(1, 'rgba(0, 0, 0, 0.08)');
+      ctx.fillStyle = sheenGrad;
+      ctx.beginPath();
+      ctx.moveTo(topL.sx, topL.sy);
+      ctx.lineTo(topR.sx, topR.sy);
+      ctx.lineTo(botR.sx, botR.sy);
+      ctx.lineTo(botL.sx, botL.sy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Perspective Lane Lines
+      const isNeon = theme === THEMES.neon;
+      ctx.strokeStyle = isNeon ? 'rgba(56, 189, 248, 0.35)' : 'rgba(148, 163, 184, 0.42)';
+      ctx.lineWidth = 2;
+      [-0.36, 0.36].forEach(lx => {
+        const p1 = projectWorld(lx, roadLen - 60);
+        const p2 = projectWorld(lx, 60);
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+      });
+
+      // Center dashed road line, transverse expansion seams & 500m distance markers
+      for (let z = 250; z < roadLen - 150; z += 250) {
+        const seamL = projectWorld(-0.98, z);
+        const seamR = projectWorld(0.98, z);
+        ctx.strokeStyle = isNeon ? 'rgba(56, 189, 248, 0.14)' : 'rgba(100, 116, 139, 0.16)';
+        ctx.lineWidth = Math.max(1, 1.5 * seamL.scale);
+        ctx.beginPath();
+        ctx.moveTo(seamL.sx, seamL.sy);
+        ctx.lineTo(seamR.sx, seamR.sy);
+        ctx.stroke();
+
+        const pStart = projectWorld(0, z);
+        const pEnd = projectWorld(0, z + 110);
+        ctx.strokeStyle = isNeon ? 'rgba(56, 189, 248, 0.48)' : 'rgba(100, 116, 139, 0.36)';
+        ctx.lineWidth = Math.max(1.5, 4 * pStart.scale);
+        ctx.beginPath();
+        ctx.moveTo(pStart.sx, pStart.sy);
+        ctx.lineTo(pEnd.sx, pEnd.sy);
+        ctx.stroke();
+
+        if (z % 500 === 0) {
+          const pMark = projectWorld(-0.84, z);
+          ctx.save();
+          ctx.font = `700 ${Math.max(8, Math.round(12 * pMark.scale))}px Inter, sans-serif`;
+          ctx.fillStyle = isNeon ? 'rgba(125, 211, 252, 0.65)' : 'rgba(71, 85, 105, 0.48)';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${z}m`, pMark.sx, pMark.sy);
+          ctx.restore();
+        }
+      }
+
+      // Raised 3D Metallic Side Guardrails + Vertical Rail Posts
+      drawBridgeRail(-1, topL, botL, theme);
+      drawBridgeRail(1, topR, botR, theme);
+
+      for (let z = 140; z < roadLen - 80; z += 220) {
+        [-1.01, 1.01].forEach(sideX => {
+          const post = projectWorld(sideX, z);
+          ctx.fillStyle = theme.railOuter;
+          ctx.fillRect(post.sx - 3 * post.scale, post.sy - 18 * post.scale, 6 * post.scale, 18 * post.scale);
+        });
+      }
+    }
+
+    function drawBridgeRail(side, topPt, botPt, theme) {
+      const topW = 5;
+      const botW = 16;
+      const topH = 6;
+      const botH = 20;
+
+      ctx.fillStyle = theme.railOuter;
+      ctx.beginPath();
+      ctx.moveTo(topPt.sx, topPt.sy - topH);
+      ctx.lineTo(topPt.sx + side * topW, topPt.sy - topH);
+      ctx.lineTo(botPt.sx + side * botW, botPt.sy);
+      ctx.lineTo(botPt.sx, botPt.sy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = theme.railTop;
+      ctx.beginPath();
+      ctx.moveTo(topPt.sx, topPt.sy - topH);
+      ctx.lineTo(topPt.sx + side * topW, topPt.sy - topH);
+      ctx.lineTo(botPt.sx + side * botW, botPt.sy - botH);
+      ctx.lineTo(botPt.sx, botPt.sy - botH);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawScenery(theme) {
+      for (let i = state.scenery.length - 1; i >= 0; i--) {
+        const item = state.scenery[i];
+        const edge = projectWorld(item.side * 1.22, item.z);
+        const s = edge.scale;
+
+        if (theme.deco === 'palm') {
+          const sway = Math.sin(state.time * 1.8 + item.offset) * 5 * s;
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.ellipse(edge.sx, edge.sy + 8 * s, 26 * s, 10 * s, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#92400e';
+          ctx.lineWidth = 8 * s;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(edge.sx, edge.sy + 4 * s);
+          ctx.quadraticCurveTo(edge.sx + item.side * 10 * s, edge.sy - 30 * s, edge.sx + sway, edge.sy - 64 * s);
+          ctx.stroke();
+
+          const topX = edge.sx + sway;
+          const topY = edge.sy - 64 * s;
+          const angles = [-2.5, -1.8, -1.1, -0.4, 0.3, 1.0];
+          angles.forEach((ang, idx) => {
+            ctx.fillStyle = idx % 2 === 0 ? '#22c55e' : '#4ade80';
+            ctx.beginPath();
+            ctx.ellipse(topX + Math.cos(ang) * 19 * s, topY + Math.sin(ang) * 11 * s, 20 * s, 6.5 * s, ang, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else if (theme.deco === 'pillar') {
+          ctx.fillStyle = '#78350f';
+          roundRect(ctx, edge.sx - 12 * s, edge.sy - 56 * s, 24 * s, 62 * s, 4 * s);
+          ctx.fill();
+          ctx.fillStyle = '#fbbf24';
+          roundRect(ctx, edge.sx - 15 * s, edge.sy - 62 * s, 30 * s, 10 * s, 3 * s);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#0f172a';
+          roundRect(ctx, edge.sx - 6 * s, edge.sy - 65 * s, 12 * s, 70 * s, 3 * s);
+          ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(edge.sx, edge.sy - 68 * s, 8 * s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function drawLifelineBarrier() {
+      const barrierZ = 140;
+      const left = projectWorld(-0.95, barrierZ);
+      const right = projectWorld(0.95, barrierZ);
+      const s = left.scale;
+      const pulse = 0.75 + 0.25 * Math.sin(state.time * 6);
+      const invulnFlash = state.lifelineInvuln > 0 && Math.floor(state.time * 20) % 2 === 0;
+
+      let barrierRGB = '56, 189, 248';
+      if (state.lives === 2) barrierRGB = '250, 204, 21';
+      else if (state.lives === 1) barrierRGB = '244, 63, 94';
+
+      const wallH = 24 * s;
+      const wallGrad = ctx.createLinearGradient(0, left.sy - wallH, 0, left.sy);
+      wallGrad.addColorStop(0, `rgba(${barrierRGB}, 0.05)`);
+      wallGrad.addColorStop(1, `rgba(${barrierRGB}, ${invulnFlash ? 0.65 : 0.32 * pulse})`);
+      ctx.fillStyle = wallGrad;
+      ctx.beginPath();
+      ctx.moveTo(left.sx, left.sy - wallH);
+      ctx.lineTo(right.sx, right.sy - wallH);
+      ctx.lineTo(right.sx, right.sy);
+      ctx.lineTo(left.sx, left.sy);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(${barrierRGB}, ${invulnFlash ? 1 : 0.85})`;
+      ctx.lineWidth = 4 * s;
+      ctx.beginPath();
+      ctx.moveTo(left.sx, left.sy - 4 * s);
+      ctx.lineTo(right.sx, right.sy - 4 * s);
+      ctx.stroke();
+
+      [left, right].forEach(pt => {
+        ctx.fillStyle = '#0f172a';
+        roundRect(ctx, pt.sx - 8 * s, pt.sy - 26 * s, 16 * s, 28 * s, 4 * s);
+        ctx.fill();
+        ctx.fillStyle = `rgb(${barrierRGB})`;
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy - 24 * s, 5.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawShockwaves() {
+      for (const sw of state.shockwaves) {
+        const left = projectWorld(-0.96, sw.z);
+        const right = projectWorld(0.96, sw.z);
+        const alpha = Math.max(0, sw.life / sw.maxLife);
+        const s = left.scale;
+
+        ctx.save();
+        ctx.strokeStyle = `rgba(125, 211, 252, ${alpha})`;
+        ctx.lineWidth = 10 * s;
+        ctx.shadowColor = '#38bdf8';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.moveTo(left.sx, left.sy - 8 * s);
+        ctx.quadraticCurveTo((left.sx + right.sx) * 0.5, left.sy - 28 * s, right.sx, right.sy - 8 * s);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawFortressTower() {
+      const p = projectWorld(0, state.roadLength - 30);
+      const s = p.scale * 1.38;
+      const w = 112 * s;
+      const h = 88 * s;
+      const flash = state.towerHitFlash > 0;
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy + 6 * s, w * 0.72, 18 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      [-0.48, 0.48].forEach(side => {
+        const tx = p.sx + side * w;
+        const tw = 26 * s;
+        const th = 72 * s;
+        ctx.fillStyle = flash ? '#ffffff' : '#ca8a04';
+        roundRect(ctx, tx - tw * 0.5, p.sy - th, tw, th, 5 * s);
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        roundRect(ctx, tx - tw * 0.55, p.sy - th - 8 * s, tw * 1.1, 10 * s, 3 * s);
+        ctx.fill();
+      });
+
+      const towerGrad = ctx.createLinearGradient(p.sx - w * 0.5, p.sy, p.sx + w * 0.5, p.sy);
+      towerGrad.addColorStop(0, flash ? '#ffffff' : '#ca8a04');
+      towerGrad.addColorStop(0.45, flash ? '#fef08a' : '#facc15');
+      towerGrad.addColorStop(1, flash ? '#ffffff' : '#a16207');
+      ctx.fillStyle = towerGrad;
+      roundRect(ctx, p.sx - w * 0.5, p.sy - h, w, h, 8 * s);
+      ctx.fill();
+
+      const teeth = 5;
+      const toothW = (w * 0.88) / teeth;
+      for (let i = 0; i < teeth; i++) {
+        if (i % 2 === 0) {
+          ctx.fillStyle = flash ? '#ffffff' : '#fde047';
+          roundRect(ctx, p.sx - w * 0.44 + i * toothW, p.sy - h - 10 * s, toothW * 0.9, 12 * s, 2 * s);
+          ctx.fill();
+        }
+      }
+
+      const cw = w * 0.68;
+      const ch = 36 * s;
+      ctx.fillStyle = flash ? '#ffffff' : '#eab308';
+      roundRect(ctx, p.sx - cw * 0.5, p.sy - h - ch + 2 * s, cw, ch, 6 * s);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      roundRect(ctx, p.sx - cw * 0.36, p.sy - h - ch * 0.72, cw * 0.72, ch * 0.45, 4 * s);
+      ctx.fill();
+
+      const wave = Math.sin(state.time * 7) * 4 * s;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5 * s;
+      ctx.beginPath();
+      ctx.moveTo(p.sx, p.sy - h - ch);
+      ctx.lineTo(p.sx, p.sy - h - ch - 26 * s);
+      ctx.stroke();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.moveTo(p.sx, p.sy - h - ch - 26 * s);
+      ctx.lineTo(p.sx + 22 * s, p.sy - h - ch - 20 * s + wave);
+      ctx.lineTo(p.sx, p.sy - h - ch - 13 * s);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#1e293b';
+      roundRect(ctx, p.sx - 15 * s, p.sy - 32 * s, 30 * s, 32 * s, 6 * s);
+      ctx.fill();
+
+      // Active Citadel Armor Phase Rings (Phase 3 = 2 rings, Phase 2 = 1 ring)
+      if (state.towerPhase >= 2) {
+        ctx.save();
+        ctx.strokeStyle = state.towerPhase === 3 ? 'rgba(56, 189, 248, 0.72)' : 'rgba(251, 146, 60, 0.78)';
+        ctx.lineWidth = 3 * s;
+        ctx.beginPath();
+        ctx.ellipse(p.sx, p.sy - h * 0.45, w * 0.78, h * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (state.towerPhase === 3) {
+          ctx.beginPath();
+          ctx.ellipse(p.sx, p.sy - h * 0.45, w * 0.90, h * 0.72, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawGate(g) {
+      const left = projectWorld(g.currentX - g.width * 0.5, g.z);
+      const right = projectWorld(g.currentX + g.width * 0.5, g.z);
+      const center = projectWorld(g.currentX, g.z);
+      const s = center.scale;
+      const gateW = Math.max(16, right.sx - left.sx);
+      const pulseScale = 1 + g.pulse * 0.14;
+      const gateH = 54 * s * pulseScale;
+
+      const isPositive = g.op === 'mul' || g.op === 'add';
+      const beamTop = isPositive ? 'rgba(56, 189, 248, 0.18)' : 'rgba(244, 63, 94, 0.22)';
+      const beamBot = isPositive ? 'rgba(2, 132, 199, 0.76)' : 'rgba(190, 18, 60, 0.80)';
+      const headerCol = isPositive ? '#0284c7' : '#be123c';
+      const borderCol = isPositive ? '#7dd3fc' : '#fda4af';
+
+      // Portal energy field
+      const fieldGrad = ctx.createLinearGradient(0, center.sy - gateH, 0, center.sy);
+      fieldGrad.addColorStop(0, beamTop);
+      fieldGrad.addColorStop(1, beamBot);
+      ctx.fillStyle = fieldGrad;
+      ctx.fillRect(left.sx, center.sy - gateH, gateW, gateH);
+
+      // Animated upward energy shimmer lines
+      const shimmerOffset = (state.time * 42 * s) % (16 * s);
+      ctx.strokeStyle = isPositive ? 'rgba(186, 230, 253, 0.45)' : 'rgba(254, 205, 211, 0.45)';
+      ctx.lineWidth = Math.max(1, 2 * s);
+      for (let y = center.sy - shimmerOffset; y > center.sy - gateH + 8 * s; y -= 16 * s) {
+        ctx.beginPath();
+        ctx.moveTo(left.sx + 4 * s, y);
+        ctx.lineTo(right.sx - 4 * s, y);
+        ctx.stroke();
+      }
+
+      // Top header beam
+      ctx.fillStyle = headerCol;
+      roundRect(ctx, left.sx - 3 * s, center.sy - gateH - 7 * s, gateW + 6 * s, 11 * s, 4 * s);
+      ctx.fill();
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = Math.max(1, 1.5 * s);
+      ctx.stroke();
+
+      // Side pillars
+      const pillarW = Math.max(4, 9 * s);
+      [left.sx, right.sx].forEach(px => {
+        ctx.fillStyle = '#0f172a';
+        roundRect(ctx, px - pillarW * 0.5, center.sy - gateH - 9 * s, pillarW, gateH + 11 * s, 3 * s);
+        ctx.fill();
+        ctx.fillStyle = borderCol;
+        ctx.beginPath();
+        ctx.arc(px, center.sy - gateH - 9 * s, pillarW * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Multiplier / Hazard Label
+      const fontSize = Math.max(11, Math.round(24 * s * pulseScale));
+      ctx.font = `800 ${fontSize}px Fredoka, Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, 4.5 * s);
+      ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(g.label, center.sx, center.sy - gateH * 0.46);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(g.label, center.sx, center.sy - gateH * 0.46);
+    }
+
+    function drawCrate(c) {
+      const left = projectWorld(c.x - c.w * 0.5, c.z);
+      const right = projectWorld(c.x + c.w * 0.5, c.z);
+      const center = projectWorld(c.x, c.z);
+      const s = center.scale;
+      const boxW = Math.max(18, right.sx - left.sx);
+      const boxH = 38 * s;
+      const hopY = c.recoil * 5 * s;
+      const isGold = c.color === 'gold';
+      const flash = c.hitFlash > 0;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(center.sx, center.sy + 3 * s, boxW * 0.54, 7 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const x0 = center.sx - boxW * 0.5;
+      const y0 = center.sy - boxH - hopY;
+
+      // Main 3D crate body
+      const bodyGrad = ctx.createLinearGradient(x0, y0, x0 + boxW, y0 + boxH);
+      if (flash) {
+        bodyGrad.addColorStop(0, '#ffffff');
+        bodyGrad.addColorStop(1, '#fef08a');
+      } else if (isGold) {
+        bodyGrad.addColorStop(0, '#fde047');
+        bodyGrad.addColorStop(0.5, '#f59e0b');
+        bodyGrad.addColorStop(1, '#b45309');
+      } else {
+        bodyGrad.addColorStop(0, '#38bdf8');
+        bodyGrad.addColorStop(0.5, '#0284c7');
+        bodyGrad.addColorStop(1, '#1e3a8a');
+      }
+      ctx.fillStyle = bodyGrad;
+      roundRect(ctx, x0, y0, boxW, boxH, 6 * s);
+      ctx.fill();
+
+      // Extruded top lid bevel
+      ctx.fillStyle = flash ? '#ffffff' : (isGold ? '#fef08a' : '#7dd3fc');
+      roundRect(ctx, x0 + 2 * s, y0 - 4 * s, boxW - 4 * s, 7 * s, 3 * s);
+      ctx.fill();
+
+      ctx.strokeStyle = isGold ? '#fef08a' : '#bae6fd';
+      ctx.lineWidth = Math.max(1, 1.8 * s);
+      roundRect(ctx, x0, y0, boxW, boxH, 6 * s);
+      ctx.stroke();
+
+      // Reward text (+6, +50, +99)
+      const fontSize = Math.max(10, Math.round(18 * s));
+      ctx.font = `800 ${fontSize}px Fredoka, Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = Math.max(2, 3.5 * s);
+      ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(`+${c.reward}`, center.sx, y0 + boxH * 0.52);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`+${c.reward}`, center.sx, y0 + boxH * 0.52);
+
+      // Integrated HP bar above crate
+      const barW = boxW * 0.84;
+      const barH = Math.max(3, 4.5 * s);
+      const hpPct = Math.max(0, c.hp / c.maxHp);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      roundRect(ctx, center.sx - barW * 0.5, y0 - 11 * s, barW, barH, 2 * s);
+      ctx.fill();
+      ctx.fillStyle = isGold ? '#fde047' : '#38bdf8';
+      roundRect(ctx, center.sx - barW * 0.5, y0 - 11 * s, barW * hpPct, barH, 2 * s);
+      ctx.fill();
+    }
+
+    function drawCharacter(unit, faction) {
+      const p = projectWorld(unit.x, unit.z);
+      const giantMul = unit.isGiant ? 1.72 : 1.0;
+      const s = p.scale * giantMul;
+      const bob = Math.abs(Math.sin(unit.phase)) * 3.5 * s;
+      const stride = Math.sin(unit.phase) * 3.5 * s;
+
+      let bodyDark = '#1d4ed8';
+      let bodyLight = '#38bdf8';
+      let helmetTop = '#bae6fd';
+      if (faction === 'red') {
+        bodyDark = '#991b1b';
+        bodyLight = '#ef4444';
+        helmetTop = '#fecaca';
+      } else if (faction === 'orange') {
+        bodyDark = '#c2410c';
+        bodyLight = '#f97316';
+        helmetTop = '#fed7aa';
+      }
+
+      // Giant Champion Aura Ring
+      if (unit.isGiant) {
+        ctx.save();
+        ctx.strokeStyle = faction === 'blue' ? 'rgba(250, 204, 21, 0.85)' : 'rgba(244, 63, 94, 0.85)';
+        ctx.lineWidth = 2.5 * s;
+        ctx.beginPath();
+        ctx.ellipse(p.sx, p.sy + 2 * s, 14 * s, 6 * s, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(p.sx, p.sy + 2 * s, 8.5 * s, 3.8 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Articulated running legs
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(1.5, 3.2 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.sx - 2.8 * s, p.sy - 6 * s - bob);
+      ctx.lineTo(p.sx - 3.4 * s, p.sy - Math.max(0, stride));
+      ctx.moveTo(p.sx + 2.8 * s, p.sy - 6 * s - bob);
+      ctx.lineTo(p.sx + 3.4 * s, p.sy - Math.max(0, -stride));
+      ctx.stroke();
+
+      // 3D-shaded torso
+      const torsoGrad = ctx.createLinearGradient(p.sx - 6 * s, p.sy - 15 * s, p.sx + 6 * s, p.sy - 5 * s);
+      torsoGrad.addColorStop(0, bodyLight);
+      torsoGrad.addColorStop(1, bodyDark);
+      ctx.fillStyle = torsoGrad;
+      roundRect(ctx, p.sx - 6.2 * s, p.sy - 15.5 * s - bob, 12.4 * s, 10.5 * s, 4 * s);
+      ctx.fill();
+
+      // Glossy radial-shaded 3D helmet
+      const headY = p.sy - 20 * s - bob;
+      const headR = 6.6 * s;
+      const headGrad = ctx.createRadialGradient(
+        p.sx - headR * 0.35, headY - headR * 0.35, headR * 0.12,
+        p.sx, headY, headR
+      );
+      headGrad.addColorStop(0, helmetTop);
+      headGrad.addColorStop(0.55, bodyLight);
+      headGrad.addColorStop(1, bodyDark);
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.arc(p.sx, headY, headR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Helmet rim band
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = Math.max(0.8, 1.3 * s);
+      ctx.beginPath();
+      ctx.arc(p.sx, headY, headR, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      // Forward-facing eyes & fierce brow for enemies heading toward the cannon
+      if (faction === 'red' || faction === 'orange') {
+        const lookShiftX = Math.max(-1.8, Math.min(1.8, (state.cannonX - unit.x) * 2.4)) * s;
+        const eyeY = headY + 1.2 * s;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(p.sx - 2.1 * s + lookShiftX, eyeY, 1.15 * s, 0, Math.PI * 2);
+        ctx.arc(p.sx + 2.1 * s + lookShiftX, eyeY, 1.15 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Angry brow angled toward the cannon
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(0.9, 1.3 * s);
+        ctx.beginPath();
+        ctx.moveTo(p.sx - 3.6 * s + lookShiftX, eyeY - 1.7 * s);
+        ctx.lineTo(p.sx - 0.7 * s + lookShiftX, eyeY - 0.8 * s);
+        ctx.moveTo(p.sx + 3.6 * s + lookShiftX, eyeY - 1.7 * s);
+        ctx.lineTo(p.sx + 0.7 * s + lookShiftX, eyeY - 0.8 * s);
+        ctx.stroke();
+      }
+
+      // Golden Crown for Giant Champions
+      if (unit.isGiant) {
+        const crownY = headY - headR - 1 * s;
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = Math.max(1, 1.2 * s);
+        ctx.beginPath();
+        ctx.moveTo(p.sx - 5.5 * s, crownY);
+        ctx.lineTo(p.sx - 6 * s, crownY - 5.5 * s);
+        ctx.lineTo(p.sx - 2.5 * s, crownY - 2.5 * s);
+        ctx.lineTo(p.sx, crownY - 6.5 * s);
+        ctx.lineTo(p.sx + 2.5 * s, crownY - 2.5 * s);
+        ctx.lineTo(p.sx + 6 * s, crownY - 5.5 * s);
+        ctx.lineTo(p.sx + 5.5 * s, crownY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    function drawBullet(b) {
+      const head = projectWorld(b.x, b.z);
+      const tail = projectWorld(b.x, Math.max(0, b.z - 65));
+      const s = head.scale;
+
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(2, 5 * s);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tail.sx, tail.sy - 10 * tail.scale);
+      ctx.lineTo(head.sx, head.sy - 10 * s);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(head.sx, head.sy - 10 * s, Math.max(1.8, 3.2 * s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCannon() {
+      const p = projectWorld(state.cannonX, 95);
+      const s = p.scale * 1.12;
+      const recoilOffset = state.cannonRecoil * 12 * s;
+      const cx = p.sx;
+      const cy = p.sy + recoilOffset;
+
+      // Giant Charge Ring under cannon when charging
+      if (state.giantCharge > 5) {
+        const pct = state.giantCharge / 100;
+        ctx.save();
+        ctx.strokeStyle = pct >= 1 ? '#fde047' : '#38bdf8';
+        ctx.lineWidth = 4 * s;
+        ctx.beginPath();
+        ctx.arc(cx, cy + 4 * s, 38 * s, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 12 * s, 34 * s, 12 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Heavy rugged wheels with golden hubcaps
+      [-23, 23].forEach(wx => {
+        ctx.fillStyle = '#0f172a';
+        roundRect(ctx, cx + (wx - 6) * s, cy - 10 * s, 12 * s, 24 * s, 4 * s);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx + wx * s, cy + 2 * s, 3.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Cannon barrel (3D cylindrical gradient)
+      const barrelW = 28 * s;
+      const barrelH = 54 * s;
+      const barrelGrad = ctx.createLinearGradient(cx - barrelW * 0.5, cy, cx + barrelW * 0.5, cy);
+      barrelGrad.addColorStop(0, '#1d4ed8');
+      barrelGrad.addColorStop(0.42, '#60a5fa');
+      barrelGrad.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = barrelGrad;
+      roundRect(ctx, cx - barrelW * 0.5, cy - barrelH + 6 * s, barrelW, barrelH, 10 * s);
+      ctx.fill();
+
+      // Metallic gold-studded bands
+      ctx.fillStyle = '#0f172a';
+      roundRect(ctx, cx - barrelW * 0.55, cy - barrelH + 14 * s, barrelW * 1.1, 7 * s, 3 * s);
+      ctx.fill();
+      roundRect(ctx, cx - barrelW * 0.55, cy - 14 * s, barrelW * 1.1, 7 * s, 3 * s);
+      ctx.fill();
+
+      [-8, 0, 8].forEach(dx => {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx + dx * s, cy - barrelH + 17.5 * s, 1.8 * s, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Muzzle opening
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - barrelH + 7 * s, barrelW * 0.36, 4.5 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawParticlesAndText() {
+      for (const pt of state.particles) {
+        const alpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.sx, pt.sy, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of state.floatingTexts) {
+        const alpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife * 0.5)));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `800 ${Math.round(ft.size)}px Fredoka, Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#0f172a';
+        ctx.strokeText(ft.text, ft.sx, ft.sy);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.sx, ft.sy);
+        ctx.restore();
+      }
+    }
+
+    function drawRoadMiniMap() {
+      const mapX = width - (width < 480 ? 15 : 22);
+      const topY = height * 0.25;
+      const botY = height * 0.77;
+      const trackH = botY - topY;
+      const roadLen = state.roadLength || 4500;
+
+      ctx.save();
+
+      // Track backdrop
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
+      roundRect(ctx, mapX - 5, topY - 8, 10, trackH + 16, 5);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Gate tick marks
+      for (const g of state.gates) {
+        const gy = botY - (g.z / roadLen) * trackH;
+        ctx.fillStyle = (g.op === 'mul' || g.op === 'add') ? '#38bdf8' : '#fb7185';
+        ctx.fillRect(mapX - 4, gy - 1, 8, 2);
+      }
+
+      // Enemy Citadel marker at top
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(mapX, topY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Closest Red Vanguard dot
+      if (state.redUnits.length > 0) {
+        let minRedZ = roadLen;
+        for (const r of state.redUnits) {
+          if (r.z < minRedZ) minRedZ = r.z;
+        }
+        const ry = botY - Math.max(0, Math.min(1, minRedZ / roadLen)) * trackH;
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(mapX, ry, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Furthest Blue Vanguard dot
+      if (state.blueUnits.length > 0) {
+        let maxBlueZ = 0;
+        for (const u of state.blueUnits) {
+          if (u.z > maxBlueZ) maxBlueZ = u.z;
+        }
+        const by = botY - Math.max(0, Math.min(1, maxBlueZ / roadLen)) * trackH;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(mapX, by, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Blue Cannon marker at bottom
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mapX, botY, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // =========================================================================
+    // 7. HUD, LEVEL SELECT MODAL & GAME LOOP BOOTSTRAP
+    // =========================================================================
+    const elLevelText = document.getElementById('hud-level-text');
+    const elLevelName = document.getElementById('hud-level-name');
+    const elTowerPhase = document.getElementById('hud-tower-phase');
+    const elTowerHp = document.getElementById('hud-tower-hp');
+    const elTowerBar = document.getElementById('hud-tower-bar');
+    const elBlueCount = document.getElementById('hud-blue-count');
+    const elRedCount = document.getElementById('hud-red-count');
+    const elGiantBar = document.getElementById('hud-giant-bar');
+    const elGiantReady = document.getElementById('hud-giant-ready');
+    const elHearts = document.getElementById('hud-hearts');
+
+    const overlayStart = document.getElementById('overlay-start');
+    const overlayVictory = document.getElementById('overlay-victory');
+    const overlayDefeat = document.getElementById('overlay-defeat');
+    const modalLevels = document.getElementById('modal-levels');
+    const levelsGrid = document.getElementById('levels-grid');
+
+    function updateHUD() {
+      const lvl = LEVELS[state.currentLevelIdx];
+      elLevelText.textContent = `Level ${lvl.id} / 10`;
+      elLevelName.textContent = lvl.name;
+      elTowerPhase.textContent = `P${state.towerPhase}`;
+      elTowerHp.textContent = `${Math.ceil(state.towerHp)} / ${state.towerMaxHp}`;
+      elTowerBar.style.width = `${Math.max(0, (state.towerHp / state.towerMaxHp) * 100)}%`;
+
+      let heartsStr = '';
+      for (let i = 0; i < state.maxLives; i++) {
+        heartsStr += i < state.lives ? '❤️' : '🖤';
+      }
+      elHearts.textContent = heartsStr;
+
+      elBlueCount.textContent = state.blueUnits.length;
+      elRedCount.textContent = state.redUnits.length;
+
+      const pct = Math.round(state.giantCharge);
+      elGiantBar.style.width = `${pct}%`;
+      elGiantReady.textContent = pct >= 100 ? 'READY!' : `${pct}%`;
+      elGiantReady.className = pct >= 100
+        ? 'text-[10px] font-extrabold text-amber-300 animate-pulse'
+        : 'text-[10px] font-bold text-sky-200';
+    }
+
+    function renderLevelsGrid() {
+      levelsGrid.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const isCurrent = idx === state.currentLevelIdx;
+        const isCompleted = !!completedLevels[lvl.id];
+        const card = document.createElement('button');
+        card.className = `arcade-btn text-left p-3 rounded-2xl border transition flex flex-col gap-1 ${
+          isCurrent
+            ? 'bg-sky-500/30 border-sky-300 shadow-md'
+            : 'bg-slate-800/75 border-white/10 hover:bg-slate-700/80'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <span class="text-xs font-extrabold uppercase tracking-wider ${isCurrent ? 'text-sky-300' : 'text-amber-300'}">
+              Level ${lvl.id} • ${(lvl.roadLength / 1000).toFixed(1)}km
+            </span>
+            <span class="text-sm ${isCompleted ? 'text-amber-400' : 'text-slate-500'}">
+              ${isCompleted ? '★★★' : '☆☆☆'}
+            </span>
+          </div>
+          <div class="font-bold text-white text-base leading-tight">${lvl.name}</div>
+          <div class="text-[11px] text-slate-300 line-clamp-2">${lvl.desc}</div>
+        `;
+        card.addEventListener('click', () => {
+          sound.init();
+          modalLevels.classList.add('hidden');
+          overlayStart.classList.add('hidden');
+          overlayVictory.classList.add('hidden');
+          overlayDefeat.classList.add('hidden');
+          loadLevel(idx);
+          state.status = 'playing';
+        });
+        levelsGrid.appendChild(card);
+      });
+    }
+
+    // Button Event Listeners
+    document.getElementById('btn-start-play').addEventListener('click', () => {
+      sound.init();
+      overlayStart.classList.add('hidden');
+      state.status = 'playing';
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      sound.init();
+      overlayVictory.classList.add('hidden');
+      overlayDefeat.classList.add('hidden');
+      overlayStart.classList.add('hidden');
+      loadLevel(state.currentLevelIdx);
+      state.status = 'playing';
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      sound.init();
+      const muted = sound.toggleMute();
+      document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+      document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+    });
+
+    document.getElementById('btn-levels').addEventListener('click', () => {
+      sound.init();
+      renderLevelsGrid();
+      modalLevels.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-close-levels').addEventListener('click', () => {
+      modalLevels.classList.add('hidden');
+    });
+
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      sound.init();
+      overlayVictory.classList.add('hidden');
+      const nextIdx = (state.currentLevelIdx + 1) % LEVELS.length;
+      loadLevel(nextIdx);
+      state.status = 'playing';
+    });
+
+    document.getElementById('btn-victory-levels').addEventListener('click', () => {
+      overlayVictory.classList.add('hidden');
+      renderLevelsGrid();
+      modalLevels.classList.remove('hidden');
+    });
+
+    document.getElementById('btn-retry-level').addEventListener('click', () => {
+      sound.init();
+      overlayDefeat.classList.add('hidden');
+      loadLevel(state.currentLevelIdx);
+      state.status = 'playing';
+    });
+
+    document.getElementById('btn-defeat-levels').addEventListener('click', () => {
+      overlayDefeat.classList.add('hidden');
+      renderLevelsGrid();
+      modalLevels.classList.remove('hidden');
+    });
+
+    // Main Animation Loop
+    let lastTimestamp = 0;
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTimestamp) / 1000));
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      loadLevel(0);
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
